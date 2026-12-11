@@ -1437,6 +1437,10 @@ Base.BroadcastStyle(::Broadcast.ArrayStyle{MyArray2}, S::Broadcast.DefaultArrayS
     @test !Base.mightalias(uc, u)
     u.a .= (r -> r.a + r.b + r.c.x).(view(u, 3:-1:1))
     @test u.a == [9, 6, 3]
+    swc = @inferred Base.unaliascopy(sw)
+    @test swc isa typeof(sw)
+    @test swc == sw
+    @test !Base.mightalias(swc, sw)
 
 
     @testset "style conflict check" begin
