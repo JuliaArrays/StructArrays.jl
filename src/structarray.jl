@@ -431,9 +431,7 @@ function Base.fill!(s::StructArray{T}, x) where {T}
 end
 
 function Base.resize!(s::StructArray, i::Integer)
-    for a in components(s)
-        resize!(a, i)
-    end
+    foreachfield(a -> resize!(a, i), s)
     return s
 end
 
@@ -443,9 +441,7 @@ function Base.empty!(s::StructArray)
 end
 
 function Base.sizehint!(s::StructArray, i::Integer)
-    for a in components(s)
-        sizehint!(a, i)
-    end
+    foreachfield(a -> sizehint!(a, i), s)
     return s
 end
 

@@ -638,6 +638,9 @@ end
     p = 1 => "c"
     t[5] = p
     @test t[5] == p
+    s = StructArray(a = [1], b = [1.0], c = ["x"], d = [true], e = StructArray(x = [1f0], y = [:a]))
+    @inferred resize!(s, 3)
+    @test length(s) == length(s.e.y) == 3
 end
 
 @testset "sizehint!" begin
@@ -648,6 +651,8 @@ end
     p = 1 => :c
     t[5] = p
     @test t[5] == p
+    s = StructArray(a = [1], b = [1.0], c = ["x"], d = [true])
+    @inferred sizehint!(s, 3)
 end
 
 @testset "fill!" begin
