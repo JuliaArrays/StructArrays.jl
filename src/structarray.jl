@@ -440,8 +440,8 @@ function Base.empty!(s::StructArray)
     return s
 end
 
-function Base.sizehint!(s::StructArray, i::Integer)
-    foreachfield(a -> sizehint!(a, i), s)
+function Base.sizehint!(s::StructArray, i::Integer; kwargs...)
+    foreachfield(a -> sizehint!(a, i; kwargs...), s)
     return s
 end
 
