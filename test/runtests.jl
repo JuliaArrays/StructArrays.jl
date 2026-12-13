@@ -524,6 +524,22 @@ end
 
     X = [1.0 2.0; 3.0 4.0; 5.0 6.0]
     @test StructArray{Tuple{Float64,Complex{Float64}}}(X; dims=1) == [(1.0,Complex(3.0,5.0)), (2.0, Complex(4.0,6.0))]
+    @test StructArray{ComplexF64}(X; dims=2) == [1+2im, 3+4im, 5+6im]
+
+    v = [1 3; 2 -1]
+    @test_throws ArgumentError StructArray{ComplexF64}(v; dims=1)
+    @test StructArray{Complex{Int}}(v; dims=1) == [1+2im, 3-im]
+
+    a = collect(reshape(1:9, 3, 3))
+    @test_throws DimensionMismatch StructArray{Complex{Int}}(a; dims=1)
+    nested = StructArray{Tuple{SVector{2,Int},Int}}(a; dims=1)
+    a[2, 1] = 10
+    @test nested[1] == (SVector(1, 10), 3)
+    @test_throws DimensionMismatch StructArray{Tuple{SVector{2,Int}}}(a; dims=1)
+
+    @test_throws DimensionMismatch StructArray{ComplexF64}(zeros(0, 3); dims=2)
+    @test isempty(StructArray{ComplexF64}(zeros(0, 2); dims=2))
+    @test StructArray{Tuple{Tuple{}}}(fill((), 1, 2); dims=1) == [((),), ((),)]
 end
 
 struct A
