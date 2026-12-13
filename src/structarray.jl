@@ -111,7 +111,8 @@ StructVector(args...; kwargs...) = StructArray(args...; kwargs...)
 Construct a `StructArray` from slices of `A` along `dims`.
 
 The `unwrap` keyword argument is a function that determines whether to
-recursively convert fields of type `FT` to `StructArray`s.
+recursively convert fields of type `FT` to `StructArray`s. If any slices
+remain after constructing the fields, the constructor throws a `DimensionMismatch`.
 
 ```julia-repl
 julia> X = [1.0 2.0; 3.0 4.0]
@@ -141,7 +142,9 @@ julia> StructArray{Tuple{Float64,Complex{Float64}}}(rand(3,2); dims=1)
 StructArray(A::AbstractArray; dims, unwrap)
 function StructArray{T}(A::AbstractArray; dims, unwrap=FT->FT!=eltype(A)) where {T}
     slices = Iterators.Stateful(eachslice(A; dims=dims))
-    buildfromslices(T, unwrap, slices)
+    result = buildfromslices(T, unwrap, slices)
+    isempty(slices) || throw(DimensionMismatch("too many slices along dims=$dims for $T"))
+    return result
 end
 function buildfromslices(::Type{T}, unwrap::F, slices) where {T,F}
     if unwrap(T)
