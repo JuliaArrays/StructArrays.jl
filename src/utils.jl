@@ -48,6 +48,9 @@ Unlike `map`, stays inferrable for any number of elements: `map` gives up on tup
     :(Base.Cartesian.@nany $(fieldcount(cols)) i -> f(cols[i]))
 
 buildfromschema(initializer::F, ::Type{T}) where {F, T} = buildfromschema(initializer, T, staticschema(T))
+function buildfromschema(initializer, ::Type{Union{}})
+    throw(ArgumentError("cannot construct a StructArray without a known element type"))
+end
 
 """
     StructArrays.buildfromschema(initializer, T[, S])

@@ -40,8 +40,17 @@ function collect_structarray(itr; initializer = default_initializer)
     _collect_structarray(itr, elem, ax; initializer = initializer)
 end
 
+function _declared_eltype(itr)
+    T = Base.IteratorEltype(itr) isa Base.HasEltype ? eltype(itr) : Any
+    return T === Any ? Union{} : T
+end
+
+# A comprehension of the form `(x for x in itr if pred(x))` wraps the filter in identity.
+_declared_eltype(g::Base.Generator{I,typeof(identity)}) where {I} = _declared_eltype(g.iter)
+
 function _collect_structarray(itr::T, ::Nothing, ax; initializer = default_initializer) where {T}
     S = Base.@default_eltype itr
+    S === Union{} && (S = _declared_eltype(itr))
     return initializer(S, something(ax, (Base.OneTo(0),)))
 end
 
