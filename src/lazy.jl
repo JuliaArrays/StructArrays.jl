@@ -56,6 +56,8 @@ buildfromschema(f, ::Type{<:LazyRow{T}}) where {T} = buildfromschema(f, T)
 iscompatible(::Type{<:LazyRow{R}}, ::Type{S}) where {R, S<:StructArray} = iscompatible(R, S)
 
 (s::ArrayInitializer)(::Type{<:LazyRow{T}}, d) where {T} = buildfromschema(typ -> s(typ, d), T)
+# The bottom type is a subtype of LazyRow but has no row type to unwrap.
+(s::ArrayInitializer)(T::Type{Union{}}, d) = invoke(s, Tuple{Any,Any}, T, d)
 
 maybe_convert_elt(::Type{T}, vals::LazyRow) where T = vals
 

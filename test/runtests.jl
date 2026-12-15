@@ -949,6 +949,37 @@ unwrap(t) = t <: Union{Tuple, NamedTuple, Pair}
 const initializer = StructArrays.ArrayInitializer(unwrap)
 collect_structarray_rec(t) = collect_structarray(t, initializer = initializer)
 
+struct EmptyShapedRows{T} end
+Base.IteratorSize(::Type{<:EmptyShapedRows}) = Base.HasShape{2}()
+Base.eltype(::Type{EmptyShapedRows{T}}) where {T} = T
+Base.axes(::EmptyShapedRows) = (Base.OneTo(0), Base.OneTo(3))
+Base.iterate(::EmptyShapedRows) = nothing
+
+@testset "empty iterator row types" begin
+    rows = [(a = 1, b = 2.0)]
+    filtered = Iterators.filter(_ -> false, rows)
+    named = StructVector(filtered)
+    @test eltype(named) === eltype(rows)
+    @test isempty(named)
+    @test components(named) isa @NamedTuple{a::Vector{Int}, b::Vector{Float64}}
+
+    itr = EmptyShapedRows{Tuple{Int,String}}()
+    pairs = StructArray(itr)
+    @test eltype(pairs) === Tuple{Int,String}
+    @test axes(pairs) == axes(itr)
+    storage(T, ax) = Array{T}(undef, length.(ax))
+    plain = collect_structarray(itr; initializer = storage)
+    @test plain isa Matrix{Tuple{Int,String}}
+    @test axes(plain) == axes(itr)
+
+    unknown = (x for x in [] if false)
+    @test_throws ArgumentError StructVector(unknown)
+    @test_throws ArgumentError StructVector(Iterators.filter(_ -> false, Any[rows[1]]))
+    @test collect_structarray(unknown; initializer = storage) isa Vector{Union{}}
+    @test collect_structarray(unknown; initializer = StructArrays.ArrayInitializer()) isa Vector{Union{}}
+    @test_throws ArgumentError collect_structarray_rec(unknown)
+end
+
 @testset "collectnamedtuples" begin
     v = [(a = 1, b = 2), (a = 1, b = 3)]
     @test collect_structarray_rec(v) == StructArray((a = Int[1, 1], b = Int[2, 3]))
@@ -1337,8 +1368,7 @@ end
         ("HasLength", () -> itr),
         ("StructArray", () -> StructArray(itr)),
         ("SizeUnknown", () -> (x for x in itr if isodd(x.a))),
-        # Broken due to https://github.com/JuliaArrays/StructArrays.jl/issues/100:
-        # ("empty", (x for x in itr if false)),
+        ("empty", () -> (x for x in itr if false)),
         ("stateful", () -> Iterators.Stateful(itr)),
     ]
     @testset "$destlabel $itrlabel" for (destlabel, dest) in dest_examples,
