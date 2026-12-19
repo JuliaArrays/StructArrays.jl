@@ -724,6 +724,7 @@ end
     t3 = StructArray(x=view([1], 1:1:1), y=view([:a], 1:1:1))
     # before the direct `vcat(t3, t3)`: once that is inferred, this one is as well
     @test @inferred(reduce(vcat, (t3, t3))) == [t3[1], t3[1]]
+    @test @inferred(reduce(vcat, [t3, t3])) == [t3[1], t3[1]]
     @test @inferred(vcat(t3)) == t3
     @inferred vcat(t3, t3)
     @inferred vcat(t3, collect(t3))
