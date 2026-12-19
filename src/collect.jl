@@ -42,8 +42,15 @@ end
 
 function _collect_structarray(itr::T, ::Nothing, ax; initializer = default_initializer) where {T}
     S = Base.@default_eltype itr
+    # Inference gives `Union{}` when it can tell that `itr` is empty, e.g. `(f(x) for x in xs if false)`.
+    # That type has no fields to build columns from, so use the type the elements would have instead.
+    S === Union{} && (S = _elementtype(itr))
     return initializer(S, something(ax, (Base.OneTo(0),)))
 end
+
+_elementtype(itr) = eltype(itr)
+_elementtype(itr::Iterators.Filter) = _elementtype(itr.itr)
+_elementtype(itr::Base.Generator) = Base.promote_typejoin_union(Base.promote_op(itr.f, _elementtype(itr.iter)))
 
 function _collect_structarray(itr, elem, ax; initializer = default_initializer)
     el, st = elem
