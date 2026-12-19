@@ -466,7 +466,8 @@ for op in [:cat, :hcat, :vcat]
             $curried_op(A...) = $op(A...; kwargs...)
             args = (arg, others...)
             newcols = map($curried_op, map(components, args)...)
-            T = _cateltype(mapreduce(eltype, promote_type, args), newcols)
+            # not `mapreduce`: within `reduce(vcat, ::Tuple)` inference would take it for recursion
+            T = _cateltype(Base.promote_eltype(args...), newcols)
             StructArray{T}(newcols)
         end
     end
