@@ -880,7 +880,26 @@ end
     @test sort(collect(propertynames(a))) == [:im, :re]
 end
 
+struct RowsWithIndexColumn{T<:NamedTuple} <: AbstractVector{T}
+    rows::Vector{T}
+end
+Base.size(x::RowsWithIndexColumn) = size(x.rows)
+Base.getindex(x::RowsWithIndexColumn, i::Int) = x.rows[i]
+Tables.columnaccess(::Type{<:RowsWithIndexColumn}) = true
+Tables.columns(x::RowsWithIndexColumn) = (key=eachindex(x), value=x.rows)
+
 @testset "tables" begin
+    @testset "arrays with separate table columns" begin
+        rows = RowsWithIndexColumn([(key=20, x=2), (key=30, x=3)])
+        dest = StructArray(key=[10], x=[1])
+        @test append!(dest, rows) === dest
+        @test collect(dest) == [(key=10, x=1), (key=20, x=2), (key=30, x=3)]
+
+        dest = StructArray(key=[40], x=[4])
+        @test prepend!(dest, rows) === dest
+        @test collect(dest) == [(key=20, x=2), (key=30, x=3), (key=40, x=4)]
+    end
+
     s = StructArray([(a=1, b="test")])
     @test Tables.schema(s) == Tables.Schema((:a, :b), (Int, String))
     @test Tables.rows(s)[1].a == 1
