@@ -653,6 +653,14 @@ end
     @test t[5] == p
     s = StructArray(a = [1], b = [1.0], c = ["x"], d = [true])
     @inferred sizehint!(s, 3)
+    if VERSION >= v"1.11"
+        # keywords reach every component: with shrink = false, a smaller hint keeps the memory
+        t = StructArray{Pair{Int, Symbol}}(([3, 5], [:a, :b]))
+        sizehint!(t, 10)
+        @inferred sizehint!(t, 1; shrink = false)
+        @test @allocated(resize!(t, 10)) == 0
+        @test t[1:2] == [3 => :a, 5 => :b]
+    end
 end
 
 @testset "fill!" begin
