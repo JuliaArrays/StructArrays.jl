@@ -448,15 +448,16 @@ end
 _cateltype(::Type{T}, newcols::Tup) where {T<:Tup} = eltypes(newcols)
 _cateltype(::Type{T}, newcols::Tup) where {T} = T
 
-function _reducecat_structarray(op, A::AbstractVector{<:StructArray})
+function _reducecat_structarray(op::F, A::AbstractVector{<:StructArray}) where {F}
     isempty(A) && return Base.mapreduce_empty(eltype, promote_type, eltype(A))
     cols = map(components, A)
     firstcols = first(cols)
     all(col -> keys(col) == keys(firstcols), cols) || throw(ArgumentError("StructArray columns must have matching keys."))
-    newcols = map(key -> reduce(op, map(Base.Fix2(getindex, key), cols)), keys(firstcols))
-    typedcols = strip_params(typeof(firstcols))(newcols)
-    T = _cateltype(mapreduce(eltype, promote_type, A), typedcols)
-    return StructArray{T}(typedcols)
+    # a table of columns: its i-th component is the vector of i-th columns from all arrays
+    coltable = collect_structarray(cols)
+    newcols = _mapcols(Base.Fix1(reduce, op), components(coltable))
+    T = _cateltype(mapreduce(eltype, promote_type, A), newcols)
+    return StructArray{T}(newcols)
 end
 
 for op in [:cat, :hcat, :vcat]
@@ -466,7 +467,8 @@ for op in [:cat, :hcat, :vcat]
             $curried_op(A...) = $op(A...; kwargs...)
             args = (arg, others...)
             newcols = map($curried_op, map(components, args)...)
-            T = _cateltype(mapreduce(eltype, promote_type, args), newcols)
+            # not `mapreduce`: within `reduce(vcat, ::Tuple)` inference would take it for recursion
+            T = _cateltype(Base.promote_eltype(args...), newcols)
             StructArray{T}(newcols)
         end
     end
