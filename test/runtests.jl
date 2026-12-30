@@ -250,6 +250,58 @@ end
     @test c == d
 end
 
+# `sortperm` picks a counting sort for integer columns whose range is at most the group length
+@testset "sortperm with integer column ranges: $T" for T in (
+        Bool, Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64, Int128, UInt128, BigInt)
+    check(s) = @test sortperm(s) == sortperm(collect(s))
+    lo, hi = T === BigInt ? (-big(2)^200, big(2)^200) : (typemin(T), typemax(T))
+    # `typemax - typemin` overflows `T` or `Int`; 600 rows also cover ranges wider than `T`
+    spread = T === Bool ? [false, true] :
+        T <: Unsigned ? T[lo, hi, lo + T(1), hi - T(1), hi ÷ T(2)] :
+        T[lo, hi, 0, -1, 1, lo + T(1), hi - T(1)]
+    # narrow ranges at both ends of the type, where the counting sort offsets wrap
+    low = T === Bool ? [false] : T[lo, lo + T(2), lo + T(1)]
+    high = T === Bool ? [true] : T[hi, hi - T(2), hi - T(1)]
+    for vals in (spread, low, high, [lo], [hi]), n in (2, 3, 7, 600)
+        col = [vals[mod1(7i + i ÷ 5, length(vals))] for i in 1:n]
+        check(StructArray(a = fill(1, n), b = col))
+        check(StructArray(a = [mod(i, 2) for i in 1:n], b = col))
+        check(StructArray(a = fill(1, n), b = col, c = reverse(col)))
+        check(StructArray(a = [mod(i, 2) for i in 1:n], b = [mod(i, 3) for i in 1:n], c = col, d = reverse(col)))
+    end
+    # every value of a narrow type, in a group long enough to hold them all
+    if T === Int8 || T === UInt8
+        col = [T(mod(37i, 256) + Int(lo)) for i in 1:600]
+        check(StructArray(a = fill(1, 600), b = col))
+        check(StructArray(a = fill(1, 600), b = col, c = reverse(col)))
+    end
+end
+
+@testset "sortperm with a range wider than a signed type" begin
+    for b in (Int8[100, -100], Int8[127, -128], [typemax(Int), typemin(Int)])
+        s = StructArray(a = [1, 1], b = b)
+        @test sortperm(s) == [2, 1]
+    end
+    s = StructArray(a = [1, 1, 1], b = [typemax(Int), typemin(Int), 0])
+    @test sortperm(s) == [2, 3, 1]
+end
+
+# arithmetic between different integer types can wrap, whatever the true range is
+@testset "sortperm with a non-concrete integer column: $(eltype(vals)) $vals" for vals in (
+        Integer[UInt8(255), Int8(-1)],
+        Integer[typemax(UInt), -1],
+        Integer[typemin(Int), big(typemin(Int)) + 1],
+        Union{Int8, UInt8}[UInt8(255), Int8(-1)],
+        Union{Int, UInt}[typemax(UInt), -1, 0],
+        Integer[3, UInt8(1), big(2), Int8(1), false])
+    for n in (length(vals), 600)
+        col = eltype(vals)[vals[mod1(i, length(vals))] for i in 1:n]
+        for s in (StructArray(a = fill(1, n), b = col), StructArray(a = [mod(i, 3) for i in 1:n], b = col, c = reverse(col)))
+            @test sortperm(s) == sortperm(collect(s))
+        end
+    end
+end
+
 struct C
     a::Int
     b::Int
