@@ -250,6 +250,36 @@ end
     @test c == d
 end
 
+@testset "sortperm with offset axes, offset $off" for off in (-1, 0, 2, 10^9)
+    function check(cols...)
+        s = StructArray(map(col -> OffsetVector(col, off), cols))
+        # `collect(s)` does not keep the offset
+        ref = OffsetVector(collect(s), off)
+        p = sortperm(s)
+        @test axes(p) == axes(s)
+        @test p == sortperm(ref)
+        for t in (sort(s), sort!(copy(s)))
+            @test axes(t) == axes(s)
+            @test t == sort(ref)
+        end
+    end
+    check([1, 1, 1, 1], [4, 3, 2, 1])
+    for n in (4, 100)
+        i = 1:n
+        ties = mod.(i, 3)
+        narrow = mod.(7 .* i, 5)         # counting sort
+        wide = 1000 .* mod.(11 .* i, 7)  # merge sort
+        floats = mod.(13 .* i, 4) ./ 2
+        for col in (narrow, wide, floats)
+            check(ties, col)
+            check(ties, col, reverse(narrow))
+            check(ties, narrow, col, reverse(floats))
+        end
+        check(StructArray((ties, narrow)), wide)
+        check(ties, StructArray((narrow, floats)))
+    end
+end
+
 struct C
     a::Int
     b::Int
@@ -363,6 +393,16 @@ end
     @test last.(t) == [[1, 4, 5], [2], [3]]
     u = collect(StructArrays.uniquesorted(c))
     @test u == [1, 2, 3]
+
+    # the positions that are grouped come from `perm`, whatever the axes of the keys
+    keys = OffsetVector(c, -3)
+    for perm in (sortperm(keys), collect(sortperm(keys)))
+        @test collect(StructArrays.GroupPerm(keys, perm)) == [s .+ (firstindex(perm) - 1) for s in [1:3, 4:4, 5:5]]
+        @test collect(StructArrays.uniquesorted(keys, perm)) == [1, 2, 3]
+        t = collect(StructArrays.finduniquesorted(keys, perm))
+        @test first.(t) == [1, 2, 3]
+        @test last.(t) == [[-2, 1, 2], [-1], [0]]
+    end
 end
 
 @testset "similar" begin
