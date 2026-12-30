@@ -8,7 +8,7 @@ struct GroupPerm{V<:AbstractVector, P<:AbstractVector{<:Integer}, U<:AbstractUni
     within::U
 end
 
-GroupPerm(vec, perm=sortperm(vec)) = GroupPerm(vec, perm, axes(vec, 1))
+GroupPerm(vec, perm=sortperm(vec)) = GroupPerm(vec, perm, axes(perm, 1))
 
 Base.sortperm(g::GroupPerm) = g.perm
 Base.parent(g::GroupPerm) = g.vec
@@ -56,7 +56,7 @@ function Base.sortperm(c::StructVector{T}) where {T<:Union{Tuple, NamedTuple}}
     p = sortperm(x)
     if length(cols) > 1
         y = cols[2]
-        refine_perm!(p, cols, 1, x, y, 1, length(x))
+        refine_perm!(p, cols, 1, x, y, firstindex(p), lastindex(p))
     end
     return p
 end
