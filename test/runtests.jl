@@ -286,6 +286,22 @@ end
     @test sortperm(s) == [2, 3, 1]
 end
 
+# arithmetic between different integer types can wrap, whatever the true range is
+@testset "sortperm with a non-concrete integer column: $(eltype(vals)) $vals" for vals in (
+        Integer[UInt8(255), Int8(-1)],
+        Integer[typemax(UInt), -1],
+        Integer[typemin(Int), big(typemin(Int)) + 1],
+        Union{Int8, UInt8}[UInt8(255), Int8(-1)],
+        Union{Int, UInt}[typemax(UInt), -1, 0],
+        Integer[3, UInt8(1), big(2), Int8(1), false])
+    for n in (length(vals), 600)
+        col = eltype(vals)[vals[mod1(i, length(vals))] for i in 1:n]
+        for s in (StructArray(a = fill(1, n), b = col), StructArray(a = [mod(i, 3) for i in 1:n], b = col, c = reverse(col)))
+            @test sortperm(s) == sortperm(collect(s))
+        end
+    end
+end
+
 struct C
     a::Int
     b::Int
