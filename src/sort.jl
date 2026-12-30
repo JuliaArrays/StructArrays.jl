@@ -104,10 +104,11 @@ Base.@noinline function sort_sub_by!(v, i0, i1, by::AbstractVector{T}, order, te
             max = val
         end
     end
-    rangelen = max-min+1
+    # a signed `max-min` that overflows wraps to a negative number
+    span = max-min
     n = i1-i0+1
-    if rangelen <= n
-        sort_int_range_sub_by!(v, i0-1, n, by, rangelen, min, temp)
+    if 0 <= span < n
+        sort_int_range_sub_by!(v, i0-1, n, by, Int(span)+1, min, temp)
     else
         empty!(temp)
         sort!(v, i0, i1, MergeSort, order, temp)
